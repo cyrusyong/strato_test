@@ -1,5 +1,12 @@
 # strato_cloud_test
 
+## Design architecture notes and tradeoffs
+
+- **SQLite for the database:** this is a simple database project, and SQLite runs locally with no server to set up. Something like MongoDB or an AWS database would be overkill.
+- **A Python script to populate the data:** the example values don't have to be typed into the terminal each time. New users are added by editing the `users` array in `populate_db.py`.
+- **Date calculations in Go:** the days since password change and days since last access are calculated by the API, not the frontend. The frontend displays the values Go returns, and only handles the date picker, the MFA filter and row highlighting.
+- **One JSON object per user:** the frontend loops through the objects and uses each one to fill a table row, which is intuitive.
+
 ## Setup frontend
 
 Update nvm and reload it:
@@ -64,3 +71,20 @@ go run .
 ```
 
 Open <http://localhost:8080/api/users>
+
+
+## Add new users
+
+Add this line in this format to the `users` array in `populate_db.py`:
+
+```python
+("Username", "2026-12-01", "2026-12-01", None, "2026-12-20", None, True),
+```
+
+The order is: user, create date, password change date, days since change, last access date, days since access, MFA.
+
+Then run from the project root:
+
+```bash
+python3 populate_db.py
+```
