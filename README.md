@@ -37,3 +37,30 @@ npm run dev
 ```
 
 Open the link provided after running `npm run dev` to access the frontend
+
+## Setup Go API
+
+Install Go
+
+```bash
+brew install go
+```
+
+Check the install:
+
+```bash
+go version
+```
+
+
+Start the API from the project root. The first run downloads its dependencies.
+
+```bash
+cd api
+```
+
+```bash
+go run .
+```
+
+Open <http://localhost:8080/api/users>
