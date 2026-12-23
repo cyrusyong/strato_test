@@ -51,19 +51,9 @@ func listUsers(db *sql.DB, date string) ([]User, error) {
 	return users, rows.Err()
 }
 
-func main() {
-	path := cmp.Or(os.Getenv("DB_PATH"), "../users.db")
-	addr := cmp.Or(os.Getenv("ADDR"), "localhost:8080")
-
-	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
-	if err != nil {
-		log.Fatal(err)
-	}
-	if err := db.Ping(); err != nil {
-		log.Fatalf("open %s: %v", path, err)
-	}
-
-	http.HandleFunc("GET /api/users", func(w http.ResponseWriter, r *http.Request) {
+func newHandler(db *sql.DB) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/users", func(w http.ResponseWriter, r *http.Request) {
 		date := cmp.Or(r.URL.Query().Get("date"), time.Now().Format(time.DateOnly))
 		if _, err := time.Parse(time.DateOnly, date); err != nil {
 			http.Error(w, "date must be YYYY-MM-DD", http.StatusBadRequest)
@@ -80,8 +70,22 @@ func main() {
 			log.Printf("write response: %v", err)
 		}
 	})
+	return mux
+}
 
-	server := &http.Server{Addr: addr, ReadHeaderTimeout: 5 * time.Second}
+func main() {
+	path := cmp.Or(os.Getenv("DB_PATH"), "../users.db")
+	addr := cmp.Or(os.Getenv("ADDR"), "localhost:8080")
+
+	db, err := sql.Open("sqlite", "file:"+path+"?mode=ro")
+	if err != nil {
+		log.Fatal(err)
+	}
+	if err := db.Ping(); err != nil {
+		log.Fatalf("open %s: %v", path, err)
+	}
+
+	server := &http.Server{Addr: addr, Handler: newHandler(db), ReadHeaderTimeout: 5 * time.Second}
 	log.Printf("listening on http://%s/api/users", addr)
 	log.Fatal(server.ListenAndServe())
 }
