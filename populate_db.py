@@ -1,6 +1,7 @@
 import sqlite3
+from pathlib import Path
 
-connection = sqlite3.connect("users.db")
+connection = sqlite3.connect(Path(__file__).with_name("users.db"))
 cursor = connection.cursor()
 
 cursor.execute("""
@@ -24,6 +25,7 @@ users = [
     ("Human1", "2018-04-08", "2024-06-02", 350, "2025-01-03", 100, True),
     ("Human2", "2018-04-08", "2022-08-22", 1000, "2025-05-03", 70, False),
     ("Human3", "2025-04-08", "2024-06-02", 350, "2025-05-23", 70, True),
+    ("Cyrus", "2026-12-21", "2026-12-21", None, "2026-12-22", None, True)
 ]
 
 cursor.executemany("INSERT OR IGNORE INTO users VALUES (?, ?, ?, ?, ?, ?, ?)", users)
