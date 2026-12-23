@@ -1,121 +1,115 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
-import './App.css'
+import { useEffect, useState } from 'react'
+
+const columns = {
+  user: 'User',
+  create_date: 'Create Date',
+  password_change_date: 'Password Changed Date',
+  days_since_password_change: 'Days Since Change',
+  account_last_access_date: 'Last Access Date',
+  days_since_last_access: 'Days Since Access',
+  mfa: 'MFA',
+}
+
+function isStale(user) {
+  return (
+    user.days_since_password_change > 365 || user.days_since_last_access >= 90
+  )
+}
+
+function today() {
+  return new Date().toLocaleDateString('en-CA')
+}
+
+function getUsers(date) {
+  return fetch(`/api/users?date=${date}`).then((response) => {
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    return response.json()
+  })
+}
 
 function App() {
-  const [count, setCount] = useState(0)
+  const [users, setUsers] = useState([])
+  const [status, setStatus] = useState('Loading...')
+  const [date, setDate] = useState(today)
+  const [refreshCount, setRefreshCount] = useState(0)
+  const [mfaFilter, setMfaFilter] = useState('off')
+
+  useEffect(() => {
+    let outdated = false
+    getUsers(date)
+      .then((data) => {
+        if (outdated) return
+        setUsers(data)
+        setStatus(`Last updated ${new Date().toLocaleTimeString()}`)
+      })
+      .catch((error) => {
+        if (outdated) return
+        setUsers([])
+        setStatus(`Could not load users: ${error.message}`)
+      })
+    return () => {
+      outdated = true
+    }
+  }, [date, refreshCount])
+
+  const shownUsers = users.filter(
+    (user) => mfaFilter === 'off' || user.mfa === (mfaFilter === 'yes'),
+  )
 
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
+    <main>
+      <h1>Users</h1>
+      <p>
+        Current date: <strong>{date}</strong>
+      </p>
+      <label>
+        Set date:{' '}
+        <input
+          type="date"
+          value={date}
+          onChange={(event) => setDate(event.target.value || today())}
+        />
+      </label>{' '}
+      <button onClick={() => setRefreshCount((count) => count + 1)}>
+        Refresh
+      </button>{' '}
+      <label>
+        MFA filter:{' '}
+        <select
+          value={mfaFilter}
+          onChange={(event) => setMfaFilter(event.target.value)}
         >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+          <option value="off">Off</option>
+          <option value="yes">Yes</option>
+          <option value="no">No</option>
+        </select>
+      </label>
+      <p>{status}</p>
+      <p>
+        <span className="stale">Highlighted</span>: password unchanged for over a year,
+        or no access for 90+ days
+      </p>
+      <table>
+        <thead>
+          <tr>
+            {Object.values(columns).map((label) => (
+              <th key={label}>{label}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {shownUsers.map((user) => (
+            <tr key={user.user} className={isStale(user) ? 'stale' : ''}>
+              {Object.keys(columns).map((key) => (
+                <td key={key}>
+                  {key === 'mfa' ? (user.mfa ? 'Yes' : 'No') : user[key]}
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </main>
   )
 }
 
