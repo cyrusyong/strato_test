@@ -16,9 +16,9 @@ const query = `
 SELECT user,
        CAST(create_date AS TEXT),
        CAST(password_change_date AS TEXT),
-       CAST(julianday('now', 'localtime', 'start of day') - julianday(CASE WHEN date(password_change_date, '+0 days') = password_change_date THEN password_change_date END) AS INTEGER),
+       CAST(julianday(?1) - julianday(CASE WHEN date(password_change_date, '+0 days') = password_change_date THEN password_change_date END) AS INTEGER),
        CAST(account_last_access_date AS TEXT),
-       CAST(julianday('now', 'localtime', 'start of day') - julianday(CASE WHEN date(account_last_access_date, '+0 days') = account_last_access_date THEN account_last_access_date END) AS INTEGER),
+       CAST(julianday(?1) - julianday(CASE WHEN date(account_last_access_date, '+0 days') = account_last_access_date THEN account_last_access_date END) AS INTEGER),
        mfa
 FROM users
 ORDER BY user`
@@ -33,8 +33,8 @@ type User struct {
 	MFA                     bool    `json:"mfa"`
 }
 
-func listUsers(db *sql.DB) ([]User, error) {
-	rows, err := db.Query(query)
+func listUsers(db *sql.DB, date string) ([]User, error) {
+	rows, err := db.Query(query, date)
 	if err != nil {
 		return nil, err
 	}
@@ -64,7 +64,12 @@ func main() {
 	}
 
 	http.HandleFunc("GET /api/users", func(w http.ResponseWriter, r *http.Request) {
-		users, err := listUsers(db)
+		date := cmp.Or(r.URL.Query().Get("date"), time.Now().Format(time.DateOnly))
+		if _, err := time.Parse(time.DateOnly, date); err != nil {
+			http.Error(w, "date must be YYYY-MM-DD", http.StatusBadRequest)
+			return
+		}
+		users, err := listUsers(db, date)
 		if err != nil {
 			log.Printf("list users: %v", err)
 			http.Error(w, "internal server error", http.StatusInternalServerError)
